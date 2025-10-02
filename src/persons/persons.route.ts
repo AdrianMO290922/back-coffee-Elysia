@@ -2,6 +2,12 @@ import { eq } from "drizzle-orm";
 import { Elysia } from "elysia";
 import { persons } from "../config/schema";
 import { db } from "../config/database";
+import {
+    validateRequiredFields,
+    createValidationResponse,
+    createSuccessResponse,
+    ErrorCodes
+} from "../utils/validations";
 
 export const personsRoutes = new Elysia({ prefix: "/persons" })
     // Listar todas las personas
@@ -50,17 +56,26 @@ export const personsRoutes = new Elysia({ prefix: "/persons" })
     // Crear persona
     .post("/", async ({ body }: { body: any }) => {
         try {
-            if (!body.first_name || !body.last_name) {
-                return {
-                    error: "El nombre y apellido son obligatorios. Por favor, verifica los datos."
-                };
+            // Validar campos requeridos y tipos
+            const requiredFields = [
+                { field: "first_name", type: "string" },
+                { field: "last_name", type: "string" }
+            ];
+            const validationErrors = validateRequiredFields(body, requiredFields);
+            if (validationErrors.length) {
+                return createValidationResponse(validationErrors, "Datos de persona incompletos o incorrectos");
             }
+            // Validar email único si se proporciona
             if (body.email) {
                 const emailExists = await db.select().from(persons).where(eq(persons.email, body.email));
                 if (emailExists.length) {
-                    return {
-                        error: "El correo electrónico ya está registrado. Intenta con otro o recupera tu cuenta."
-                    };
+                    return createValidationResponse([
+                        {
+                            field: "email",
+                            message: "El correo electrónico ya está registrado. Intenta con otro o recupera tu cuenta.",
+                            code: ErrorCodes.VALIDATION_ERROR
+                        }
+                    ], "El correo electrónico ya está registrado");
                 }
             }
             const [newPerson] = await db.insert(persons).values({
@@ -71,10 +86,7 @@ export const personsRoutes = new Elysia({ prefix: "/persons" })
                 pin: body.pin,
                 birth_date: body.birth_date
             }).returning();
-            return {
-                message: "Persona registrada exitosamente.",
-                data: newPerson
-            };
+            return createSuccessResponse("Persona registrada exitosamente.", newPerson);
         } catch (error) {
             return {
                 error: "Ocurrió un error al registrar la persona. Intenta de nuevo más tarde.",
@@ -87,36 +99,52 @@ export const personsRoutes = new Elysia({ prefix: "/persons" })
         try {
             const id = Number(params.id);
             if (isNaN(id)) {
-                return {
-                    error: "El id proporcionado no es válido. Por favor, verifica e intenta de nuevo."
-                };
+                return createValidationResponse([
+                    {
+                        field: "id",
+                        message: "El id proporcionado no es válido.",
+                        code: ErrorCodes.INVALID_TYPE
+                    }
+                ], "El id proporcionado no es válido. Por favor, verifica e intenta de nuevo.");
             }
             const result = await db.select().from(persons).where(eq(persons.id, id));
             if (!result.length) {
-                return {
-                    error: `No se encontró ninguna persona con el id ${id}.`
-                };
+                return createValidationResponse([
+                    {
+                        field: "id",
+                        message: `No se encontró ninguna persona con el id ${id}.`,
+                        code: ErrorCodes.NOT_FOUND
+                    }
+                ], `No se encontró ninguna persona con el id ${id}.`);
             }
             const updateData: any = {};
             ["first_name", "last_name", "middle_name", "email", "pin", "birth_date"].forEach((key) => {
                 if (body[key] !== undefined) updateData[key] = body[key];
             });
             if (Object.keys(updateData).length === 0) {
-                return { error: "No se enviaron datos para actualizar." };
+                return createValidationResponse([
+                    {
+                        field: "body",
+                        message: "No se enviaron datos para actualizar.",
+                        code: ErrorCodes.VALIDATION_ERROR
+                    }
+                ], "No se enviaron datos para actualizar.");
             }
+            // Validar email único si se actualiza
             if (updateData.email) {
                 const emailExists = await db.select().from(persons).where(eq(persons.email, updateData.email));
                 if (emailExists.length && emailExists[0].id !== id) {
-                    return {
-                        error: "El correo electrónico ya está registrado por otra persona."
-                    };
+                    return createValidationResponse([
+                        {
+                            field: "email",
+                            message: "El correo electrónico ya está registrado por otra persona.",
+                            code: ErrorCodes.VALIDATION_ERROR
+                        }
+                    ], "El correo electrónico ya está registrado por otra persona.");
                 }
             }
             const [updated] = await db.update(persons).set(updateData).where(eq(persons.id, id)).returning();
-            return {
-                message: "Persona actualizada exitosamente.",
-                data: updated
-            };
+            return createSuccessResponse("Persona actualizada exitosamente.", updated);
         } catch (error) {
             return {
                 error: "Ocurrió un error al actualizar la persona. Intenta de nuevo más tarde.",
