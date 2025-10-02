@@ -1,4 +1,4 @@
-/**
+
  * REGLAS Y ESTÁNDARES PARA ENDPOINTS Y RUTAS (basado en persons.route.ts)
  *
  * 1. Estructura de rutas:
@@ -50,4 +50,6 @@
  *    }
  *
  * Estas reglas deben seguirse para cualquier nuevo endpoint o recurso en la API.
- */
+
+
+ 

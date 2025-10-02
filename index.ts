@@ -4,6 +4,7 @@ import { userRoutes } from "./src/users/user.route";
 import { authRoutes } from "./src/auth/auth.route";
 import * as dotenv from 'dotenv';
 import { personsRoutes } from "./src/persons/persons.route";
+import { employeesRoutes } from "./src/employees/employees.route";
 dotenv.config();
 
 const app = new Elysia()
@@ -18,6 +19,7 @@ const app = new Elysia()
     .use(userRoutes)
     .use(authRoutes)
     .use(personsRoutes)
+    .use(employeesRoutes)
     )
     .listen(3000)
       console.log(`🦊 Servidor corriendo en http://localhost:3000`);
